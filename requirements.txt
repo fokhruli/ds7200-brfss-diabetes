@@ -1,0 +1,8 @@
+# Python 3.8+.
+# On Rivanna, use the "DS7200 Spark 3.3" Jupyter kernel: it already provides Spark, Java and these packages.
+# Elsewhere: pip install -r requirements.txt (PySpark 3.3-3.5 needs Java 8, 11 or 17).
+pyspark>=3.3
+pandas>=1.5
+numpy>=1.23
+pyarrow>=10
+matplotlib>=3.6
