@@ -1,0 +1,14 @@
+{
+  "model": "logreg_elasticnet",
+  "dev_mode": true,
+  "train_rows": 141927,
+  "n_folds": 3,
+  "grid_points": 9,
+  "cv_seconds": 188.1,
+  "cv_auroc": 0.81194,
+  "best_params": {
+    "regParam": 0.001,
+    "elasticNetParam": 0.5
+  },
+  "spark_parallelism": 16
+}

@@ -1,0 +1,48 @@
+{
+  "label": "label",
+  "categorical": [
+    "age_group",
+    "sex",
+    "race",
+    "education",
+    "income",
+    "region",
+    "insurance_type",
+    "cost_barrier",
+    "last_checkup",
+    "smoker_status",
+    "physically_active",
+    "heavy_drinker",
+    "general_health",
+    "difficulty_walking",
+    "heart_disease",
+    "stroke",
+    "depression"
+  ],
+  "numeric": [
+    "bmi",
+    "physical_bad_days",
+    "mental_bad_days"
+  ],
+  "extra_columns": [
+    "year",
+    "state",
+    "survey_weight",
+    "has_insurance",
+    "bmi_category",
+    "mental_days_bin",
+    "physical_days_bin"
+  ],
+  "notes": {
+    "categorical": "strings; 'missing' is its own level -> StringIndexer + OneHotEncoder",
+    "numeric": "doubles with nulls -> Imputer(strategy='median') fitted on training data only",
+    "settings": {
+      "INCLUDE_BP_CHOL": false,
+      "PREGNANCY_DIABETES_AS": 0,
+      "bmi_cap": [
+        16.93,
+        53.41
+      ]
+    }
+  }
+}

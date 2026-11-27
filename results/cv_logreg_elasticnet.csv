@@ -1,0 +1,10 @@
+model,regParam,elasticNetParam,cv_auroc,best
+logreg_elasticnet,0.001,0.0,0.8119297752712819,False
+logreg_elasticnet,0.001,0.5,0.8119439978550927,True
+logreg_elasticnet,0.001,1.0,0.8119278233507942,False
+logreg_elasticnet,0.01,0.0,0.811844810351142,False
+logreg_elasticnet,0.01,0.5,0.8108113712459547,False
+logreg_elasticnet,0.01,1.0,0.8086271448774771,False
+logreg_elasticnet,0.1,0.0,0.808766375513258,False
+logreg_elasticnet,0.1,0.5,0.7850537472551208,False
+logreg_elasticnet,0.1,1.0,0.734060271405976,False

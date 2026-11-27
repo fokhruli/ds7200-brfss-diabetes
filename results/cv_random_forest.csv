@@ -1,0 +1,5 @@
+model,numTrees,maxDepth,cv_auroc,best
+random_forest,50,5,0.7923477911991538,False
+random_forest,50,10,0.8035804197692956,False
+random_forest,100,5,0.7924480775433004,False
+random_forest,100,10,0.8042282690777008,True

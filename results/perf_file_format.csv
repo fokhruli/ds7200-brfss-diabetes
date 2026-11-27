@@ -1,0 +1,4 @@
+format,query_seconds,size_mb,repeats,spark_parallelism
+Parquet,0.2720445769955404,26.818631,3,16
+"CSV, schema given",0.5425586959900102,295.658915,3,16
+"CSV, schema inferred",1.3950116290070582,295.658915,3,16

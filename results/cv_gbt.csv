@@ -1,0 +1,5 @@
+model,maxIter,maxDepth,cv_auroc,best
+gbt,20,3,0.8055168906355675,False
+gbt,20,5,0.8088845520450271,False
+gbt,50,3,0.811604001853306,True
+gbt,50,5,0.8109851036863259,False

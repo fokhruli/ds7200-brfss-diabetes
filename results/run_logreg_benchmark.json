@@ -1,0 +1,13 @@
+{
+  "model": "logreg_benchmark",
+  "dev_mode": true,
+  "train_rows": 141927,
+  "n_folds": 3,
+  "grid_points": 3,
+  "cv_seconds": 18.8,
+  "cv_auroc": 0.79087,
+  "best_params": {
+    "regParam": 0.001
+  },
+  "spark_parallelism": 16
+}

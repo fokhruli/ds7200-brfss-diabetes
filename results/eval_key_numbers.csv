@@ -1,0 +1,9 @@
+metric,value
+champion (by CV AUROC),Elastic-net LR
+champion test AUROC / AUPR,0.814 / 0.389
+benchmark test AUROC / AUPR,0.793 / 0.356
+champion recall / precision at 0.5,77.4% / 29.6%
+champion best-F1 cut-off,"0.61 (recall 62.3%, precision 34.9%)"
+champion AUROC range across years,0.809 - 0.817
+AUROC spread across the champion's grid,0.078
+trained on,10% dev sample

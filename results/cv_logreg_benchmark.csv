@@ -1,0 +1,4 @@
+model,regParam,cv_auroc,best
+logreg_benchmark,0.001,0.790873818325646,True
+logreg_benchmark,0.01,0.7908180918362312,False
+logreg_benchmark,0.1,0.7901728125791397,False

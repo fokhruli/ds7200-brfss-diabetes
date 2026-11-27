@@ -1,0 +1,14 @@
+{
+  "model": "gbt",
+  "dev_mode": true,
+  "train_rows": 141927,
+  "n_folds": 3,
+  "grid_points": 4,
+  "cv_seconds": 114.8,
+  "cv_auroc": 0.8116,
+  "best_params": {
+    "maxIter": 50,
+    "maxDepth": 3
+  },
+  "spark_parallelism": 16
+}

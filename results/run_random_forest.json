@@ -1,0 +1,14 @@
+{
+  "model": "random_forest",
+  "dev_mode": true,
+  "train_rows": 141927,
+  "n_folds": 3,
+  "grid_points": 4,
+  "cv_seconds": 137.6,
+  "cv_auroc": 0.80423,
+  "best_params": {
+    "numTrees": 100,
+    "maxDepth": 10
+  },
+  "spark_parallelism": 16
+}
