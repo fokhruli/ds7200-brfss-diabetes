@@ -6,7 +6,7 @@ Save the final deck here as a PDF (e.g. `ds7200_brfss_presentation.pdf`).
 | # | Section (required) | Content | Speaker |
 |---|---|---|---|
 | 1 | Executive summary | research question and headline findings | Fokhrul |
-| 2 | Data summary | BRFSS, years, rows, target, predictors, survey weights | Ziqian |
+| 2 | Data summary | BRFSS, years, rows, target, predictors, survey weights | Fokhrul |
 | 3 | Pipeline and Spark setup | Rivanna → Parquet → Spark ML Pipelines (one diagram) | Fokhrul |
 | 4 | Preprocessing | recoding special codes, missing values, feature engineering | Ziqian |
 | 5 | EDA highlights | the 2–3 strongest plots | Ziqian |
