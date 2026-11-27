@@ -27,9 +27,14 @@ Everyone writes the paper sections that match their notebooks.
 
 ## Open decisions (settle on day 1)
 
+All three data decisions live in `01_data_import_and_preprocessing.ipynb`: years and pregnancy-only diabetes are switches in its
+*Configuration* cell (`INCLUDE_BP_CHOL`, `PREGNANCY_DIABETES_AS`), and the feature list is `MODEL_CATEGORICAL` / `MODEL_NUMERIC` in step 8.
+Changing one means editing a line and re-running 01.
+
 - [ ] **Years.** 2021–2024 without blood pressure / cholesterol, or odd years only (2021, 2023) with them?
       `_RFHYPE6` / `_RFCHOL3` exist in the 2023 file but not in 2024.
-- [ ] **Final feature list:** check every variable in each year's codebook (2021 and 2022 names are not yet checked).
+- [ ] **Final feature list.** Variable names for 2021–2024 are mapped and checked in `00` (see `results/column_sources_by_year.csv`);
+      decide which features to keep.
 - [ ] **Pregnancy-only diabetes** (`DIABETE4 = 2`): label it 0 (default) or drop it?
 - [ ] **Shared data folder** name and permissions (default `/standard/ds7200-apt4c/team_brfss_diabetes/brfss`).
 - [ ] **Talk length** and recording format (Canvas).
