@@ -76,7 +76,13 @@ Each notebook starts with a description cell (purpose, inputs, outputs), as the 
    can read and write it. To use another location, edit `DATA_DIR` in the setup cell or set `BRFSS_DATA_DIR`.
 4. Run the notebooks in order (`00` → `08`). Each one reads the previous one's outputs from `DATA_DIR`.
 
-Tip: build models with `DEV_MODE = True` (10% training sample), then switch to `False` for the final results.
+Tips:
+- Build models with `DEV_MODE = True` (10% training sample) in `04`–`06`, then switch to `False` for the final results
+  and re-run `07`. Notebook 07 warns if the models were trained on different data.
+- `08` has a `QUICK_TEST` switch to check that it runs in a few minutes. Report timings only from a full run
+  (`QUICK_TEST = False`), and fill in `NODE_NOTE` with the cores and memory of your session.
+- Check the first line printed by the setup cell: `parallelism` should equal the number of cores you requested.
+  The login nodes allow 1 core per user, so run Spark in an Open OnDemand session, not on a login node.
 
 ## Working together on GitHub
 
