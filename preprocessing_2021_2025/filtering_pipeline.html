@@ -1,0 +1,560 @@
+<title>BRFSS Filtering Pipeline</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&family=Space+Grotesk:wght@500;600;700&display=swap">
+<style>
+/* Layout: one reading column; each filter is a step on a vertical rail, with its rule, reason, and chart underneath. */
+:root {
+  --bg: #f6f7f9;
+  --panel: #ffffff;
+  --ink: #16191f;
+  --ink-2: #4b5260;
+  --muted: #7a8190;
+  --line: #dde1e8;
+  --grid: #e8ebf0;
+  --rail: #c9cfd9;
+  --s1: #257de0;      /* kept / label 1 / regions */
+  --s2: #f47230;      /* removed */
+  --s3: #00b894;      /* label 0 */
+  --chip-bg: #fde9df;
+  --chip-ink: #a3421a;
+  --code-bg: #eef1f5;
+  --font-display: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
+  --font-body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #12151a; --panel: #1a1e25; --ink: #eceef2; --ink-2: #b3b9c4; --muted: #8a919e;
+    --line: #2c323c; --grid: #262b33; --rail: #3a414d;
+    --s1: #338ced; --s2: #e76624; --s3: #00a888;
+    --chip-bg: #3a2418; --chip-ink: #f3a57e; --code-bg: #242a33;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #12151a; --panel: #1a1e25; --ink: #eceef2; --ink-2: #b3b9c4; --muted: #8a919e;
+  --line: #2c323c; --grid: #262b33; --rail: #3a414d;
+  --s1: #338ced; --s2: #e76624; --s3: #00a888;
+  --chip-bg: #3a2418; --chip-ink: #f3a57e; --code-bg: #242a33;
+  color-scheme: dark;
+}
+body { background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 16px; line-height: 1.6; }
+.wrap { max-width: 860px; margin: 0 auto; padding-block: 48px 72px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+h1, h2, h3 { font-family: var(--font-display); text-wrap: balance; margin: 0; line-height: 1.2; }
+h1 { font-size: 2.4rem; font-weight: 700; letter-spacing: -0.01em; }
+h2 { font-size: 1.45rem; font-weight: 600; }
+h3 { font-size: 1.05rem; font-weight: 600; }
+p { margin: 0; max-width: 68ch; }
+code { font-family: var(--font-mono); font-size: 0.86em; background: var(--code-bg); padding: 1px 5px; border-radius: 4px; }
+.eyebrow { font-family: var(--font-mono); font-size: 0.78rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+header { display: grid; gap: 14px; margin-bottom: 40px; }
+.lead { font-size: 1.08rem; color: var(--ink-2); }
+.stack { display: grid; gap: 14px; }
+section.block { display: grid; gap: 18px; margin-top: 56px; }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 20px 20px 14px; display: grid; gap: 10px; min-width: 0; }
+.panel .caption { font-size: 0.86rem; color: var(--muted); }
+.chart { width: 100%; overflow-x: auto; }
+.chart svg { display: block; width: 100%; height: auto; min-width: 520px; }
+.chart svg text { font-family: var(--font-body); }
+
+/* the pipeline rail: real sequence, so steps are numbered by filter id */
+.steps { display: grid; gap: 0; margin-top: 18px; }
+.step { display: grid; grid-template-columns: 56px minmax(0, 1fr); gap: 0 18px; }
+.step .marker { display: grid; justify-items: center; grid-template-rows: auto 1fr; }
+.step .badge { width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center;
+  font-family: var(--font-mono); font-weight: 500; font-size: 0.95rem; background: var(--panel); border: 2px solid var(--rail); color: var(--ink); }
+.step.filter .badge { border-color: var(--s2); }
+.step .rail { width: 2px; background: var(--rail); margin-block: 6px; }
+.step:last-child .rail { background: transparent; }
+.step .body { display: grid; gap: 14px; padding-bottom: 44px; min-width: 0; }
+.step .head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 14px; padding-top: 10px; }
+.chip { font-family: var(--font-mono); font-size: 0.8rem; padding: 2px 9px; border-radius: 999px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.chip.cut { background: var(--chip-bg); color: var(--chip-ink); }
+.chip.none { background: var(--code-bg); color: var(--ink-2); }
+.rule { display: grid; grid-template-columns: 4.5rem minmax(0, 1fr); gap: 4px 12px; font-size: 0.95rem; }
+.rule dt { font-family: var(--font-mono); font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); padding-top: 3px; }
+.rule dd { margin: 0; color: var(--ink-2); max-width: 66ch; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 0.85rem; color: var(--ink-2); }
+.legend span { display: inline-flex; align-items: center; gap: 7px; }
+.legend i { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+
+table { border-collapse: collapse; width: 100%; font-size: 0.92rem; font-variant-numeric: tabular-nums; }
+th, td { text-align: right; padding: 7px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+th:first-child, td:first-child { text-align: left; }
+th { font-weight: 500; color: var(--muted); font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.04em; }
+.table-wrap { overflow-x: auto; }
+footer { margin-top: 56px; padding-top: 20px; border-top: 1px solid var(--line); font-size: 0.85rem; color: var(--muted); display: grid; gap: 6px; }
+
+#tip { position: fixed; pointer-events: none; z-index: 20; background: var(--ink); color: var(--bg); font-size: 0.82rem; line-height: 1.45;
+  padding: 7px 10px; border-radius: 6px; max-width: 280px; font-variant-numeric: tabular-nums; box-shadow: 0 4px 14px rgba(0,0,0,.18); }
+.hit { cursor: default; outline: none; }
+.hit:focus-visible { outline: 2px solid var(--s1); outline-offset: 1px; }
+.hit:hover .mark, .hit:focus .mark { opacity: 0.82; }
+
+@media (max-width: 560px) {
+  h1 { font-size: 1.9rem; }
+  .step { grid-template-columns: 40px minmax(0, 1fr); gap: 0 12px; }
+  .step .badge { width: 36px; height: 36px; font-size: 0.8rem; }
+  .rule { grid-template-columns: 1fr; }
+  .panel { padding: 14px 12px 10px; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+
+<div class="wrap">
+  <header>
+    <div class="eyebrow">DS 7200 · BRFSS diabetes · preprocessing_2021_2025 / notebook 02</div>
+    <h1>Filtering pipeline</h1>
+    <p class="lead">How 2,130,976 BRFSS survey responses from 2021–2025 become the 2,071,520-row modeling table. Four row filters
+      remove whole respondents; everything after them changes values only. Every rule is fixed in advance and learns nothing from the
+      data, so it is safe to run before the train/test split.</p>
+  </header>
+
+  <section class="stack" aria-labelledby="overview">
+    <h2 id="overview">Rows kept at each step</h2>
+    <div class="panel">
+      <div class="legend"><span><i style="background:var(--s1)"></i>rows kept</span><span><i style="background:var(--s2)"></i>rows removed by this step</span></div>
+      <div class="chart" id="c-funnel"></div>
+      <p class="caption">97.2% of the raw responses survive. F3 (territories) removes the most rows; F4 removes the fewest.</p>
+    </div>
+  </section>
+
+  <section class="block" aria-labelledby="steps">
+    <h2 id="steps">The steps</h2>
+    <div class="steps">
+
+      <article class="step">
+        <div class="marker"><div class="badge">✓</div><div class="rail"></div></div>
+        <div class="body">
+          <div class="head"><h3>Check the answer codes, year by year</h3><span class="chip none">no rows removed</span></div>
+          <dl class="rule">
+            <dt>What</dt><dd>Before filtering, count every raw answer code per variable and year. Flag codes missing from the BRFSS codebook,
+              and answers whose share in one year moves more than 5 points from the median of the other years.</dd>
+            <dt>Why</dt><dd>CDC renamed four of our variables between 2021 and 2025. If a renamed variable had also changed its answer
+              codes, that year's answers would silently turn into the wrong category.</dd>
+            <dt>Result</dt><dd>No unexpected codes in any year. Two shifts were flagged, and neither is a code change: fewer people report
+              zero bad physical-health days after 2021 (65.6% in 2021 vs about 59% later), and New York surveyed a larger sample in 2021 and 2024.</dd>
+          </dl>
+          <div class="panel">
+            <h3>Renamed variables keep a steady meaning</h3>
+            <div class="chart" id="c-renamed"></div>
+            <p class="caption">Share of respondents giving the main answer, per year (scale starts at 0). The CDC variable name used each year is printed under the year.
+              A code change would show up as a jump where the name changes.</p>
+          </div>
+        </div>
+      </article>
+
+      <article class="step">
+        <div class="marker"><div class="badge">F0</div><div class="rail"></div></div>
+        <div class="body">
+          <div class="head"><h3>Years</h3><span class="chip none">0 rows removed</span></div>
+          <dl class="rule">
+            <dt>Rule</dt><dd>Keep all five years, 2021–2025. Drop the blood-pressure and cholesterol columns.</dd>
+            <dt>Why</dt><dd>Those two questions are asked only in odd years. Using them as features would mean dropping 2022 and 2024
+              (903k respondents). Switch: <code>INCLUDE_BP_CHOL</code>.</dd>
+          </dl>
+          <div class="panel">
+            <h3>Respondents per survey year</h3>
+            <div class="chart" id="c-years"></div>
+            <p class="caption">2025 is the smallest year: California, Mississippi and Nevada missed CDC's minimum requirements and are not in its public file.</p>
+          </div>
+        </div>
+      </article>
+
+      <article class="step filter">
+        <div class="marker"><div class="badge">F1</div><div class="rail"></div></div>
+        <div class="body">
+          <div class="head"><h3>Valid diabetes answer</h3><span class="chip cut">−4,872 rows</span></div>
+          <dl class="rule">
+            <dt>Rule</dt><dd>Keep respondents who answered <em>“Has a doctor ever told you that you have diabetes?”</em> with codes 1–4.
+              Drop 7 (don't know), 9 (refused) and blank.</dd>
+            <dt>Why</dt><dd>Without an answer there is no target, so the row can't be used to train or to evaluate.</dd>
+          </dl>
+          <div class="panel">
+            <h3>Raw answers to the diabetes question (<code>DIABETE4</code>)</h3>
+            <div class="legend"><span><i style="background:var(--s1)"></i>label 1</span><span><i style="background:var(--s3)"></i>label 0</span><span><i style="background:var(--s2)"></i>removed (F1 or F2)</span></div>
+            <div class="chart" id="c-diabetes"></div>
+            <p class="caption">Pre-diabetes (code 4) is kept and labeled 0: these respondents don't have diabetes. Codes 7, 9 and blank together are 0.23% of the raw rows.</p>
+          </div>
+        </div>
+      </article>
+
+      <article class="step filter">
+        <div class="marker"><div class="badge">F2</div><div class="rail"></div></div>
+        <div class="body">
+          <div class="head"><h3>Pregnancy-only diabetes</h3><span class="chip cut">−16,963 rows</span></div>
+          <dl class="rule">
+            <dt>Rule</dt><dd>Drop respondents whose diabetes was only during pregnancy (<code>DIABETE4 = 2</code>).</dd>
+            <dt>Why</dt><dd>Gestational diabetes is a different condition, and having had it is itself a strong risk factor for type 2.
+              Labeled 0, these women would add high-risk cases to the negative class; labeled 1, they would count a condition that has ended.
+              The original notebook labeled them 0. Switch: <code>PREGNANCY_DIABETES_AS</code>.</dd>
+          </dl>
+          <div class="panel">
+            <h3>Who answered “only during pregnancy”</h3>
+            <div class="chart" id="c-preg"></div>
+            <p class="caption" id="preg-caption"></p>
+          </div>
+        </div>
+      </article>
+
+      <article class="step filter">
+        <div class="marker"><div class="badge">F3</div><div class="rail"></div></div>
+        <div class="body">
+          <div class="head"><h3>50 states + DC</h3><span class="chip cut">−37,328 rows</span></div>
+          <dl class="rule">
+            <dt>Rule</dt><dd>Drop Puerto Rico, Guam and the US Virgin Islands.</dd>
+            <dt>Why</dt><dd>The research questions are about US adults, and CDC's national estimates use the 50 states and DC.
+              The territories belong to no census region, the US Virgin Islands are missing in 2025, and their diabetes rates sit
+              well above every region's. Switch: <code>DROP_TERRITORIES</code>.</dd>
+          </dl>
+          <div class="panel">
+            <h3>Diabetes rate by census region and territory</h3>
+            <div class="legend"><span><i style="background:var(--s1)"></i>census region (kept)</span><span><i style="background:var(--s2)"></i>territory (removed)</span></div>
+            <div class="chart" id="c-terr"></div>
+            <p class="caption">Survey-weighted share of adults told they have diabetes, after F1 and F2. Hover for the number of respondents.</p>
+          </div>
+        </div>
+      </article>
+
+      <article class="step filter">
+        <div class="marker"><div class="badge">F4</div><div class="rail"></div></div>
+        <div class="body">
+          <div class="head"><h3>Near-empty records</h3><span class="chip cut">−293 rows</span></div>
+          <dl class="rule">
+            <dt>Rule</dt><dd>Count how many of the 20 model features each respondent is missing. Drop respondents missing 10 or more.</dd>
+            <dt>Why</dt><dd>A respondent missing more than half the features carries almost no information. Respondents with a few gaps
+              stay: the models handle missing answers with a <code>missing</code> level and imputation. The bump at exactly 5 looks like
+              interviews that ended early, and those respondents are kept. Switch: <code>MAX_MISSING_FEATURES</code>.</dd>
+          </dl>
+          <div class="panel">
+            <h3>Respondents by number of missing features</h3>
+            <div class="legend"><span><i style="background:var(--s1)"></i>kept</span><span><i style="background:var(--s2)"></i>removed</span></div>
+            <div class="chart" id="c-nmiss"></div>
+            <p class="caption">Log scale: counts run from 1.3 million (no missing feature) down to 2. 65% of respondents miss nothing and 96.6% miss at most four.</p>
+          </div>
+        </div>
+      </article>
+
+      <article class="step">
+        <div class="marker"><div class="badge">✎</div><div class="rail"></div></div>
+        <div class="body">
+          <div class="head"><h3>Value cleaning after the filters</h3><span class="chip none">no rows removed</span></div>
+          <dl class="rule">
+            <dt>What</dt><dd>Recode survey codes into readable categories (don't know / refused → <code>missing</code>); turn 88 bad days
+              into 0; cap BMI at fixed bounds of 12–70; add distress bins, census region, insurance type and <code>state_in_all_years</code>.</dd>
+            <dt>Why</dt><dd>BMI is capped at 12–70 because fixed bounds learn nothing from the data. Above 70 the diabetes rate falls instead of rising, which points to
+              reporting errors. The old rule capped at the 0.5th and 99.5th percentiles (about 17 and 54), which would flatten real class III
+              obesity, the group with the highest diabetes rate.</dd>
+          </dl>
+          <div class="panel">
+            <h3>BMI distribution and where each rule caps it</h3>
+            <div class="legend"><span><i style="background:var(--s1)"></i>respondents per 1-unit BMI bin</span>
+              <span><i style="background:var(--ink-2);height:2px;border-radius:0"></i>fixed cap (12, 70)</span>
+              <span><i style="background:var(--muted);height:2px;border-radius:0;border-top:2px dashed var(--muted);background:none"></i>old percentile cap</span></div>
+            <div class="chart" id="c-bmi"></div>
+            <p class="caption" id="bmi-caption"></p>
+          </div>
+          <div class="panel">
+            <h3>Diabetes rate by BMI</h3>
+            <div class="chart" id="c-bmirate"></div>
+            <p class="caption">Share with diabetes in each 1-unit BMI bin (bins with at least 150 respondents). The rate climbs through the 60s and drops past 70.</p>
+          </div>
+          <div class="panel">
+            <h3>Missing answers per feature, after cleaning</h3>
+            <div class="chart" id="c-missing"></div>
+            <p class="caption">Income is the only feature missing for more than 10% of respondents. No feature passes 30%, so none is dropped.
+              Consistency checks found 2 conflicting insurance answers and no BMI category that disagrees with BMI.</p>
+          </div>
+        </div>
+      </article>
+
+    </div>
+  </section>
+
+  <section class="block" aria-labelledby="result">
+    <h2 id="result">The clean table</h2>
+    <p>2,071,520 respondents, 289,225 with diabetes (14.0% of the sample). 17 categorical and 3 numeric model features, unchanged
+      from the original pipeline.</p>
+    <div class="panel">
+      <div class="table-wrap"><table id="t-balance"></table></div>
+      <p class="caption">“Common states” are the 44 states (counting DC) with respondents in every year, used for year-to-year comparisons.</p>
+    </div>
+  </section>
+
+  <footer>
+    <div>Source: CDC BRFSS annual survey data 2021–2025 (<code>LLCP&lt;year&gt;XPT</code>). Computed by
+      <code>preprocessing_2021_2025/notebooks/02_data_cleaning_and_preprocessing.ipynb</code>.</div>
+    <div>Tables: <code>results/preprocessing_row_counts.csv</code>, <code>missing_features_per_respondent.csv</code>,
+      <code>missing_share.csv</code>, <code>class_balance_by_year.csv</code>, <code>raw_codes_by_year.csv</code>.</div>
+  </footer>
+</div>
+<div id="tip" hidden></div>
+
+<script>
+const D = {"funnel":[{"step":"raw (all years)","rows":2130976,"removed":0,"share_of_raw":1.0},{"step":"F0 years","rows":2130976,"removed":0,"share_of_raw":1.0},{"step":"F1 valid diabetes answer","rows":2126104,"removed":4872,"share_of_raw":0.9977},{"step":"F2 drop pregnancy-only diabetes","rows":2109141,"removed":16963,"share_of_raw":0.9898},{"step":"F3 50 states + DC","rows":2071813,"removed":37328,"share_of_raw":0.9722},{"step":"F4 at most 9 of 20 features missing","rows":2071520,"removed":293,"share_of_raw":0.9721},{"step":"clean table","rows":2071520,"removed":0,"share_of_raw":0.9721}],"renamed":[{"var":"has_insurance","label":"has any health coverage","points":[{"year":2021,"share":0.9074250102007554,"cdc":"_HLTHPLN"},{"year":2022,"share":0.9081104032062399,"cdc":"_HLTHPLN"},{"year":2023,"share":0.9045123383711458,"cdc":"_HLTHPL1"},{"year":2024,"share":0.9039701094675202,"cdc":"_HLTHPL2"},{"year":2025,"share":0.9033574986382448,"cdc":"_HLTHPL2"}]},{"var":"primary_insurance","label":"primary coverage: employer","points":[{"year":2021,"share":0.3760648106990538,"cdc":"PRIMINSR"},{"year":2022,"share":0.36256211640592007,"cdc":"PRIMINSR"},{"year":2023,"share":0.35204454875462415,"cdc":"PRIMINS1"},{"year":2024,"share":0.3394585618458715,"cdc":"PRIMINS2"},{"year":2025,"share":0.32821107486003404,"cdc":"PRIMINS2"}]},{"var":"heavy_drinker","label":"heavy drinker","points":[{"year":2021,"share":0.05441618626237483,"cdc":"_RFDRHV7"},{"year":2022,"share":0.059094830297529724,"cdc":"_RFDRHV8"},{"year":2023,"share":0.05473515137668668,"cdc":"_RFDRHV8"},{"year":2024,"share":0.05278912753730854,"cdc":"_RFDRHV9"},{"year":2025,"share":0.046192981766519356,"cdc":"_RFDRHV9"}]},{"var":"race","label":"white, non-Hispanic","points":[{"year":2021,"share":0.7356055373575598,"cdc":"_RACEGR3"},{"year":2022,"share":0.7198336673166611,"cdc":"_RACEGR4"},{"year":2023,"share":0.7224795360504751,"cdc":"_RACEGR3"},{"year":2024,"share":0.7196145694496034,"cdc":"_RACEGR3"},{"year":2025,"share":0.7246643343684545,"cdc":"_RACEGR3"}]}],"years":[{"year":2021,"n":438693,"bp":1.0},{"year":2022,"n":445132,"bp":0.0},{"year":2023,"n":433323,"bp":1.0},{"year":2024,"n":457670,"bp":0.0},{"year":2025,"n":356158,"bp":1.0}],"diabetes":[{"code":1,"name":"Yes","n":296196,"fate":"label 1"},{"code":3,"name":"No","n":1760607,"fate":"label 0"},{"code":4,"name":"No, pre-diabetes / borderline","n":52338,"fate":"label 0"},{"code":2,"name":"Yes, only during pregnancy","n":16963,"fate":"dropped F2"},{"code":7,"name":"Don't know","n":3437,"fate":"dropped F1"},{"code":9,"name":"Refused","n":1414,"fate":"dropped F1"},{"code":"blank","name":"Blank","n":21,"fate":"dropped F1"}],"preg_sex":{"male":75,"female":16888},"preg_rates":{"before":0.1393,"after":0.1404,"women_before":0.133,"women_after":0.135},"territories":[{"group":"Northeast","kind":"region","n":432905,"rate":0.1245,"wrate":0.1127},{"group":"Midwest","kind":"region","n":585904,"rate":0.1432,"wrate":0.1199},{"group":"South","kind":"region","n":548644,"rate":0.1662,"wrate":0.1336},{"group":"West","kind":"region","n":504360,"rate":0.1195,"wrate":0.11},{"group":"Puerto Rico","kind":"territory","n":22161,"rate":0.1898,"wrate":0.1806},{"group":"Guam","kind":"territory","n":8916,"rate":0.1852,"wrate":0.1592},{"group":"US Virgin Islands","kind":"territory","n":6251,"rate":0.1726,"wrate":0.1644}],"nmissing":[{"n_missing":0,"rows":1345152,"diabetes_rate":0.138,"share":0.6493},{"n_missing":1,"rows":418713,"diabetes_rate":0.144,"share":0.2021},{"n_missing":2,"rows":144490,"diabetes_rate":0.146,"share":0.0697},{"n_missing":3,"rows":60008,"diabetes_rate":0.143,"share":0.029},{"n_missing":4,"rows":33133,"diabetes_rate":0.14,"share":0.016},{"n_missing":5,"rows":51362,"diabetes_rate":0.119,"share":0.0248},{"n_missing":6,"rows":12707,"diabetes_rate":0.128,"share":0.0061},{"n_missing":7,"rows":4005,"diabetes_rate":0.132,"share":0.0019},{"n_missing":8,"rows":1449,"diabetes_rate":0.119,"share":0.0007},{"n_missing":9,"rows":501,"diabetes_rate":0.122,"share":0.0002},{"n_missing":10,"rows":183,"diabetes_rate":0.115,"share":0.0001},{"n_missing":11,"rows":53,"diabetes_rate":0.132,"share":0.0},{"n_missing":12,"rows":31,"diabetes_rate":0.161,"share":0.0},{"n_missing":13,"rows":11,"diabetes_rate":0.0,"share":0.0},{"n_missing":14,"rows":7,"diabetes_rate":0.0,"share":0.0},{"n_missing":15,"rows":4,"diabetes_rate":0.0,"share":0.0},{"n_missing":16,"rows":2,"diabetes_rate":0.0,"share":0.0},{"n_missing":17,"rows":2,"diabetes_rate":0.5,"share":0.0}],"bmi_hist":[{"bmi":12,"n":341,"rate":0.1261},{"bmi":13,"n":566,"rate":0.0777},{"bmi":14,"n":1165,"rate":0.0884},{"bmi":15,"n":2509,"rate":0.0769},{"bmi":16,"n":5587,"rate":0.0546},{"bmi":17,"n":11519,"rate":0.0537},{"bmi":18,"n":23880,"rate":0.0482},{"bmi":19,"n":40696,"rate":0.0458},{"bmi":20,"n":62425,"rate":0.0524},{"bmi":21,"n":83721,"rate":0.0578},{"bmi":22,"n":97963,"rate":0.0656},{"bmi":23,"n":122253,"rate":0.0784},{"bmi":24,"n":130935,"rate":0.0876},{"bmi":25,"n":165586,"rate":0.1006},{"bmi":26,"n":121819,"rate":0.1164},{"bmi":27,"n":136765,"rate":0.1281},{"bmi":28,"n":121007,"rate":0.1409},{"bmi":29,"n":116443,"rate":0.1558},{"bmi":30,"n":92225,"rate":0.1727},{"bmi":31,"n":86212,"rate":0.1832},{"bmi":32,"n":73332,"rate":0.1981},{"bmi":33,"n":62159,"rate":0.2126},{"bmi":34,"n":50805,"rate":0.223},{"bmi":35,"n":40670,"rate":0.2321},{"bmi":36,"n":36767,"rate":0.2416},{"bmi":37,"n":28325,"rate":0.2543},{"bmi":38,"n":24553,"rate":0.2604},{"bmi":39,"n":21746,"rate":0.2583},{"bmi":40,"n":17423,"rate":0.271},{"bmi":41,"n":15308,"rate":0.2759},{"bmi":42,"n":11929,"rate":0.2849},{"bmi":43,"n":9711,"rate":0.2857},{"bmi":44,"n":8516,"rate":0.3055},{"bmi":45,"n":6116,"rate":0.3115},{"bmi":46,"n":6201,"rate":0.3087},{"bmi":47,"n":4256,"rate":0.3085},{"bmi":48,"n":4595,"rate":0.2931},{"bmi":49,"n":2788,"rate":0.3138},{"bmi":50,"n":2629,"rate":0.3267},{"bmi":51,"n":2609,"rate":0.312},{"bmi":52,"n":1275,"rate":0.3192},{"bmi":53,"n":1816,"rate":0.3414},{"bmi":54,"n":1710,"rate":0.3398},{"bmi":55,"n":711,"rate":0.3319},{"bmi":56,"n":1013,"rate":0.3129},{"bmi":57,"n":596,"rate":0.3154},{"bmi":58,"n":753,"rate":0.3254},{"bmi":59,"n":493,"rate":0.3327},{"bmi":60,"n":549,"rate":0.2787},{"bmi":61,"n":342,"rate":0.3596},{"bmi":62,"n":424,"rate":0.3868},{"bmi":63,"n":210,"rate":0.2857},{"bmi":64,"n":280,"rate":0.2857},{"bmi":65,"n":169,"rate":0.3609},{"bmi":66,"n":197,"rate":0.3959},{"bmi":67,"n":133,"rate":0.3158},{"bmi":68,"n":171,"rate":0.4854},{"bmi":69,"n":113,"rate":0.3186},{"bmi":70,"n":118,"rate":0.2966},{"bmi":71,"n":88,"rate":0.3182},{"bmi":72,"n":83,"rate":0.3012},{"bmi":73,"n":110,"rate":0.3091},{"bmi":74,"n":75,"rate":0.4},{"bmi":75,"n":64,"rate":0.2969},{"bmi":76,"n":57,"rate":0.386},{"bmi":77,"n":37,"rate":0.2703},{"bmi":78,"n":60,"rate":0.3167},{"bmi":79,"n":43,"rate":0.2326},{"bmi":80,"n":32,"rate":0.3125},{"bmi":81,"n":44,"rate":0.2273},{"bmi":82,"n":37,"rate":0.2703},{"bmi":83,"n":43,"rate":0.2558},{"bmi":84,"n":18,"rate":0.0556},{"bmi":85,"n":29,"rate":0.2414},{"bmi":86,"n":19,"rate":0.2105},{"bmi":87,"n":13,"rate":0.3846},{"bmi":88,"n":19,"rate":0.2632},{"bmi":89,"n":14,"rate":0.3571},{"bmi":90,"n":12,"rate":0.25},{"bmi":91,"n":25,"rate":0.48},{"bmi":92,"n":13,"rate":0.2308},{"bmi":93,"n":10,"rate":0.2},{"bmi":94,"n":18,"rate":0.2222},{"bmi":95,"n":7,"rate":0.1429},{"bmi":96,"n":9,"rate":0.3333},{"bmi":97,"n":17,"rate":0.0588},{"bmi":98,"n":4,"rate":0.0},{"bmi":99,"n":11,"rate":0.7273}],"bmi_q":[16.93,53.67],"bmi_caps":{"fixed_low":0,"fixed_high":1127,"q_low":9322,"q_high":9318},"missing_share":[{"column":"income","share_missing":0.2038},{"column":"bmi","share_missing":0.0992},{"column":"bmi_category","share_missing":0.0992},{"column":"heavy_drinker","share_missing":0.0907},{"column":"smoker_status","share_missing":0.064},{"column":"difficulty_walking","share_missing":0.046},{"column":"has_insurance","share_missing":0.0414},{"column":"insurance_type","share_missing":0.0414},{"column":"race","share_missing":0.0242},{"column":"physical_bad_days","share_missing":0.0236},{"column":"physical_days_bin","share_missing":0.0236},{"column":"age_group","share_missing":0.0191},{"column":"mental_days_bin","share_missing":0.0184},{"column":"mental_bad_days","share_missing":0.0184},{"column":"last_checkup","share_missing":0.0123},{"column":"heart_disease","share_missing":0.0104},{"column":"depression","share_missing":0.0054},{"column":"education","share_missing":0.0051},{"column":"cost_barrier","share_missing":0.0033},{"column":"stroke","share_missing":0.0028},{"column":"general_health","share_missing":0.0026},{"column":"physically_active","share_missing":0.0024},{"column":"sex","share_missing":0.0},{"column":"region","share_missing":0.0}],"balance":[{"year":2021,"rows":426859,"states":50,"diabetes_rate_sample":0.1322,"diabetes_rate_weighted":0.1143,"diabetes_rate_weighted_common_states":0.1121},{"year":2022,"rows":430936,"states":51,"diabetes_rate_sample":0.1377,"diabetes_rate_weighted":0.1214,"diabetes_rate_weighted_common_states":0.1208},{"year":2023,"rows":420873,"states":49,"diabetes_rate_sample":0.1384,"diabetes_rate_weighted":0.121,"diabetes_rate_weighted_common_states":0.1199},{"year":2024,"rows":445922,"states":50,"diabetes_rate_sample":0.1445,"diabetes_rate_weighted":0.1258,"diabetes_rate_weighted_common_states":0.1246},{"year":2025,"rows":346930,"states":48,"diabetes_rate_sample":0.1464,"diabetes_rate_weighted":0.1259,"diabetes_rate_weighted_common_states":0.1237}],"consistency":[{"check":"has_insurance = no, but insurance_type is a plan","rows":1,"share":0.0},{"check":"has_insurance = yes, but insurance_type = none","rows":1,"share":0.0},{"check":"bmi_category doesn't match BMI (before capping)","rows":0,"share":0.0}],"shifts":[{"variable":"physical_bad_days","code":88,"year":2021,"share":0.656,"median_other_years":0.588},{"variable":"state","code":36,"year":2024,"share":0.096,"median_other_years":0.041}]};
+const NS = "http://www.w3.org/2000/svg";
+const fmt = n => Math.round(n).toLocaleString("en-US");
+const pct = (x, d = 1) => (x * 100).toFixed(d) + "%";
+const tip = document.getElementById("tip");
+
+function mk(tag, attrs, parent, text) {
+  const e = document.createElementNS(NS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (text !== undefined) e.textContent = text;
+  if (parent) parent.appendChild(e);
+  return e;
+}
+function svgIn(id, w, h, label) {
+  const s = mk("svg", { viewBox: `0 0 ${w} ${h}`, role: "img", "aria-label": label });
+  document.getElementById(id).appendChild(s);
+  return s;
+}
+function txt(parent, x, y, s, o = {}) {
+  return mk("text", { x, y, "text-anchor": o.anchor || "start", "dominant-baseline": o.base || "middle",
+    style: `fill:var(${o.color || "--ink-2"});font-size:${o.size || 13}px;font-weight:${o.weight || 400}` +
+           (o.mono ? ";font-family:var(--font-mono)" : "") }, parent, s);
+}
+function hitGroup(parent, html) {
+  const g = mk("g", { class: "hit", tabindex: 0 }, parent);
+  const show = (x, y) => { tip.innerHTML = html; tip.hidden = false;
+    const r = tip.getBoundingClientRect();
+    tip.style.left = Math.min(x + 14, innerWidth - r.width - 8) + "px";
+    tip.style.top = Math.max(8, y - r.height - 12) + "px"; };
+  g.addEventListener("pointermove", e => show(e.clientX, e.clientY));
+  g.addEventListener("pointerleave", () => tip.hidden = true);
+  g.addEventListener("focus", () => { const b = g.getBoundingClientRect(); show(b.left + b.width / 2, b.top); });
+  g.addEventListener("blur", () => tip.hidden = true);
+  return g;
+}
+/* bar with 4px rounded data end, square at the baseline */
+function hbarPath(x0, y, w, h, r = 4) {
+  r = Math.min(r, w, h / 2);
+  return `M${x0},${y} H${x0 + w - r} Q${x0 + w},${y} ${x0 + w},${y + r} V${y + h - r} Q${x0 + w},${y + h} ${x0 + w - r},${y + h} H${x0} Z`;
+}
+function vbarPath(x, yBase, w, h, r = 4) {
+  r = Math.min(r, h, w / 2);
+  const y = yBase - h;
+  return `M${x},${yBase} V${y + r} Q${x},${y} ${x + r},${y} H${x + w - r} Q${x + w},${y} ${x + w},${y + r} V${yBase} Z`;
+}
+
+/* ---------- horizontal bar chart ---------- */
+function hbars(id, rows, o) {
+  const W = 760, labelW = o.labelW || 230, valW = o.valW || 150, rowH = o.rowH || 34, barH = o.barH || 20, top = 6;
+  const H = top + rows.length * rowH + 6;
+  const s = svgIn(id, W, H, o.label);
+  const plotW = W - labelW - valW;
+  const max = o.max || Math.max(...rows.map(r => r.value));
+  rows.forEach((r, i) => {
+    const y = top + i * rowH;
+    const g = hitGroup(s, r.tip);
+    mk("rect", { x: 0, y, width: W, height: rowH, style: "fill:transparent" }, g);
+    txt(g, labelW - 12, y + rowH / 2, r.label, { anchor: "end", color: "--ink", size: 13.5 });
+    const w = Math.max(2, plotW * r.value / max);
+    mk("path", { class: "mark", d: hbarPath(labelW, y + (rowH - barH) / 2, w, barH), style: `fill:var(${r.color})` }, g);
+    txt(g, labelW + w + 8, y + rowH / 2, r.valueLabel, { color: "--ink-2", size: 13 });
+  });
+  mk("line", { x1: labelW, x2: labelW, y1: top - 2, y2: H - 4, style: "stroke:var(--rail);stroke-width:1" }, s);
+}
+
+/* ---------- funnel ---------- */
+(function () {
+  const f = D.funnel.filter(r => r.step !== "F0 years");
+  const names = { "raw (all years)": "Raw, 2021–2025", "F1 valid diabetes answer": "F1 valid diabetes answer",
+    "F2 drop pregnancy-only diabetes": "F2 drop pregnancy-only", "F3 50 states + DC": "F3 50 states + DC",
+    "F4 at most 9 of 20 features missing": "F4 near-empty records", "clean table": "Clean table" };
+  const W = 760, labelW = 210, valW = 190, rowH = 38, barH = 22, top = 6, H = top + f.length * rowH + 4;
+  const s = svgIn("c-funnel", W, H, "Rows kept after each filter");
+  const plotW = W - labelW - valW, max = f[0].rows;
+  f.forEach((r, i) => {
+    const y = top + i * rowH, by = y + (rowH - barH) / 2;
+    const g = hitGroup(s, `<b>${names[r.step]}</b><br>${fmt(r.rows)} rows kept (${pct(r.share_of_raw)} of raw)` +
+      (r.removed ? `<br>${fmt(r.removed)} removed by this step` : ""));
+    mk("rect", { x: 0, y, width: W, height: rowH, style: "fill:transparent" }, g);
+    txt(g, labelW - 12, y + rowH / 2, names[r.step], { anchor: "end", color: "--ink", size: 13.5, weight: r.step === "clean table" ? 600 : 400 });
+    const wKeep = plotW * r.rows / max, wCut = Math.max(r.removed ? 2 : 0, plotW * r.removed / max);
+    mk("path", { class: "mark", d: hbarPath(labelW, by, wKeep, barH, r.removed ? 0 : 4), style: "fill:var(--s1)" }, g);
+    if (r.removed) mk("path", { class: "mark", d: hbarPath(labelW + wKeep + 2, by, wCut, barH), style: "fill:var(--s2)" }, g);
+    txt(g, labelW + wKeep + wCut + 10, y + rowH / 2, fmt(r.rows) + (r.removed ? `  (−${fmt(r.removed)})` : ""), { size: 13 });
+  });
+})();
+
+/* ---------- renamed variables: small multiples ---------- */
+(function () {
+  const W = 760, cols = 2, panelW = 360, panelH = 150, gapX = 40, gapY = 26, padL = 40, padR = 14, padT = 26, padB = 40;
+  const rows = Math.ceil(D.renamed.length / cols);
+  const H = rows * panelH + (rows - 1) * gapY;
+  const s = svgIn("c-renamed", W, H, "Share giving the main answer per year, for the four renamed variables");
+  D.renamed.forEach((v, k) => {
+    const ox = (k % cols) * (panelW + gapX), oy = Math.floor(k / cols) * (panelH + gapY);
+    const g = mk("g", { transform: `translate(${ox},${oy})` }, s);
+    txt(g, 0, 10, v.label, { color: "--ink", size: 13, weight: 600 });
+    const max = Math.max(...v.points.map(p => p.share)) * 1.25;
+    const ix0 = padL, ix1 = panelW - padR, iy0 = padT, iy1 = panelH - padB;
+    const X = i => ix0 + (ix1 - ix0) * i / (v.points.length - 1);
+    const Y = val => iy1 - (iy1 - iy0) * val / max;
+    [0, max / 2].forEach(t => {
+      mk("line", { x1: ix0, x2: ix1, y1: Y(t), y2: Y(t), style: `stroke:var(--grid);stroke-width:1` }, g);
+      txt(g, ix0 - 6, Y(t), pct(t, 0), { anchor: "end", size: 11, color: "--muted" });
+    });
+    mk("polyline", { points: v.points.map((p, i) => `${X(i)},${Y(p.share)}`).join(" "),
+      style: "fill:none;stroke:var(--s1);stroke-width:2;stroke-linejoin:round" }, g);
+    v.points.forEach((p, i) => {
+      const prev = v.points[i - 1];
+      const renamed = prev && prev.cdc !== p.cdc;
+      const h = hitGroup(g, `<b>${p.year}</b> · ${p.cdc}<br>${v.label}: ${pct(p.share)}`);
+      mk("rect", { x: X(i) - 18, y: iy0, width: 36, height: iy1 - iy0, style: "fill:transparent" }, h);
+      mk("circle", { class: "mark", cx: X(i), cy: Y(p.share), r: 4.5, style: "fill:var(--s1);stroke:var(--panel);stroke-width:2" }, h);
+      if (i === v.points.length - 1) txt(g, X(i), Y(p.share) - 13, pct(p.share), { anchor: "middle", size: 11.5, color: "--ink" });
+      txt(g, X(i), iy1 + 13, String(p.year), { anchor: "middle", size: 11, color: "--ink-2" });
+      txt(g, X(i), iy1 + 27, p.cdc, { anchor: "middle", size: 9.5, color: renamed ? "--ink" : "--muted", mono: true, weight: renamed ? 500 : 400 });
+    });
+  });
+})();
+
+/* ---------- years ---------- */
+(function () {
+  const W = 760, H = 250, padL = 56, padR = 16, padT = 18, padB = 58;
+  const s = svgIn("c-years", W, H, "Respondents per survey year");
+  const max = 500000, n = D.years.length, slot = (W - padL - padR) / n, bw = slot * 0.5;
+  const Y = v => H - padB - (H - padB - padT) * v / max;
+  [0, 100000, 200000, 300000, 400000, 500000].forEach(t => {
+    mk("line", { x1: padL, x2: W - padR, y1: Y(t), y2: Y(t), style: "stroke:var(--grid);stroke-width:1" }, s);
+    txt(s, padL - 8, Y(t), t ? (t / 1000) + "k" : "0", { anchor: "end", size: 11.5, color: "--muted" });
+  });
+  D.years.forEach((r, i) => {
+    const x = padL + slot * i + (slot - bw) / 2;
+    const g = hitGroup(s, `<b>${r.year}</b><br>${fmt(r.n)} respondents<br>blood pressure asked: ${r.bp ? "yes" : "no"}`);
+    mk("rect", { x: padL + slot * i, y: padT, width: slot, height: H - padB - padT, style: "fill:transparent" }, g);
+    mk("path", { class: "mark", d: vbarPath(x, Y(0), bw, Y(0) - Y(r.n)), style: "fill:var(--s1)" }, g);
+    txt(g, x + bw / 2, Y(r.n) - 10, Math.round(r.n / 1000) + "k", { anchor: "middle", size: 12, color: "--ink" });
+    txt(g, x + bw / 2, H - padB + 16, String(r.year), { anchor: "middle", size: 12.5, color: "--ink" });
+    txt(g, x + bw / 2, H - padB + 36, r.bp ? "BP / chol asked" : "not asked", { anchor: "middle", size: 11, color: r.bp ? "--ink-2" : "--muted" });
+  });
+})();
+
+/* ---------- diabetes answers ---------- */
+(function () {
+  const color = { "label 1": "--s1", "label 0": "--s3", "dropped F1": "--s2", "dropped F2": "--s2" };
+  const total = D.diabetes.reduce((a, r) => a + r.n, 0);
+  hbars("c-diabetes", D.diabetes.map(r => ({
+    label: `${r.code} · ${r.name}`, value: r.n, color: color[r.fate],
+    valueLabel: `${fmt(r.n)} → ${r.fate.replace("dropped", "removed")}`,
+    tip: `<b>Code ${r.code}: ${r.name}</b><br>${fmt(r.n)} respondents (${pct(r.n / total, 2)})<br>${r.fate.replace("dropped", "removed by")}`
+  })), { label: "Raw answers to the diabetes question", labelW: 260, valW: 200 });
+})();
+
+/* ---------- pregnancy ---------- */
+(function () {
+  const p = D.preg_sex, tot = p.male + p.female;
+  hbars("c-preg", [
+    { label: "Women", value: p.female, color: "--s2", valueLabel: `${fmt(p.female)} (${pct(p.female / tot)})`, tip: `<b>Women</b><br>${fmt(p.female)} answered “only during pregnancy”` },
+    { label: "Men", value: p.male, color: "--s2", valueLabel: `${fmt(p.male)} (${pct(p.male / tot)})`, tip: `<b>Men</b><br>${fmt(p.male)} answered “only during pregnancy” (likely interview errors)` },
+  ], { label: "Pregnancy-only diabetes by sex", labelW: 120, rowH: 38, barH: 22 });
+  const r = D.preg_rates;
+  document.getElementById("preg-caption").textContent =
+    `All removed by F2. The diabetes rate in the sample moves from ${pct(r.before, 2)} to ${pct(r.after, 2)} overall, and from ${pct(r.women_before, 2)} to ${pct(r.women_after, 2)} among women.`;
+})();
+
+/* ---------- territories ---------- */
+hbars("c-terr", D.territories.map(r => ({
+  label: r.group, value: r.wrate, color: r.kind === "territory" ? "--s2" : "--s1",
+  valueLabel: pct(r.wrate),
+  tip: `<b>${r.group}</b><br>${pct(r.wrate)} survey-weighted · ${pct(r.rate)} of the sample<br>${fmt(r.n)} respondents` +
+       (r.kind === "territory" ? "<br>removed by F3" : "")
+})), { label: "Diabetes rate by census region and territory", labelW: 170, valW: 80, max: 0.2 });
+
+/* ---------- F4: missing features, log scale ---------- */
+(function () {
+  const rows = D.nmissing, W = 760, H = 270, padL = 64, padR = 16, padT = 18, padB = 46;
+  const s = svgIn("c-nmiss", W, H, "Respondents by number of missing features, log scale");
+  const lmax = 7, Y = v => H - padB - (H - padB - padT) * Math.log10(Math.max(v, 1)) / lmax;
+  [1, 10, 100, 1e3, 1e4, 1e5, 1e6].forEach(t => {
+    mk("line", { x1: padL, x2: W - padR, y1: Y(t), y2: Y(t), style: "stroke:var(--grid);stroke-width:1" }, s);
+    txt(s, padL - 8, Y(t), t >= 1e6 ? "1M" : t >= 1e3 ? (t / 1e3) + "k" : String(t), { anchor: "end", size: 11.5, color: "--muted" });
+  });
+  const n = rows.length, slot = (W - padL - padR) / n, bw = slot - 6;
+  rows.forEach((r, i) => {
+    const x = padL + slot * i + 3, cut = r.n_missing >= 10;
+    const g = hitGroup(s, `<b>${r.n_missing} of 20 features missing</b><br>${fmt(r.rows)} respondents (${pct(r.share, 2)})<br>diabetes rate ${pct(r.diabetes_rate)}<br>${cut ? "removed by F4" : "kept"}`);
+    mk("rect", { x: padL + slot * i, y: padT, width: slot, height: H - padB - padT, style: "fill:transparent" }, g);
+    mk("path", { class: "mark", d: vbarPath(x, Y(1), bw, Math.max(2, Y(1) - Y(r.rows))), style: `fill:var(${cut ? "--s2" : "--s1"})` }, g);
+    txt(g, x + bw / 2, H - padB + 15, String(r.n_missing), { anchor: "middle", size: 11.5, color: "--ink-2" });
+  });
+  const xCut = padL + slot * 10;
+  mk("line", { x1: xCut, x2: xCut, y1: padT - 6, y2: H - padB, style: "stroke:var(--ink-2);stroke-width:1.5;stroke-dasharray:4 3" }, s);
+  txt(s, xCut + 6, padT + 4, "drop at 10+", { size: 12, color: "--ink" });
+  txt(s, padL + (W - padL - padR) / 2, H - 8, "model features missing (of 20)", { anchor: "middle", size: 12, color: "--muted" });
+})();
+
+/* ---------- BMI histogram ---------- */
+(function () {
+  const rows = D.bmi_hist.filter(r => r.bmi <= 90), W = 760, H = 280, padL = 56, padR = 16, padT = 30, padB = 44;
+  const s = svgIn("c-bmi", W, H, "BMI distribution with the fixed and percentile caps");
+  const x0 = 10, x1 = 91, X = b => padL + (W - padL - padR) * (b - x0) / (x1 - x0);
+  const max = 160000, Y = v => H - padB - (H - padB - padT) * v / max;
+  [0, 40000, 80000, 120000, 160000].forEach(t => {
+    mk("line", { x1: padL, x2: W - padR, y1: Y(t), y2: Y(t), style: "stroke:var(--grid);stroke-width:1" }, s);
+    txt(s, padL - 8, Y(t), t ? (t / 1000) + "k" : "0", { anchor: "end", size: 11.5, color: "--muted" });
+  });
+  const bw = X(1) - X(0) - 1.5;
+  rows.forEach(r => {
+    const g = hitGroup(s, `<b>BMI ${r.bmi}–${r.bmi + 1}</b><br>${fmt(r.n)} respondents<br>diabetes rate ${pct(r.rate)}` +
+      (r.bmi >= 70 ? "<br>capped to 70" : ""));
+    mk("rect", { x: X(r.bmi), y: padT, width: X(1) - X(0), height: H - padB - padT, style: "fill:transparent" }, g);
+    mk("path", { class: "mark", d: vbarPath(X(r.bmi), Y(0), bw, Math.max(1.5, Y(0) - Y(r.n)), 2), style: `fill:var(${r.bmi >= 70 ? "--s2" : "--s1"})` }, g);
+  });
+  const caps = [[12, "12", "--ink-2", ""], [70, "70", "--ink-2", ""], [D.bmi_q[0], D.bmi_q[0].toFixed(1), "--muted", "4 3"], [D.bmi_q[1], D.bmi_q[1].toFixed(1), "--muted", "4 3"]];
+  caps.forEach(([v, l, c, dash]) => {
+    mk("line", { x1: X(v), x2: X(v), y1: padT - 8, y2: H - padB, style: `stroke:var(${c});stroke-width:1.5;stroke-dasharray:${dash || "none"}` }, s);
+    txt(s, X(v), padT - 16, l, { anchor: "middle", size: 11.5, color: c === "--ink-2" ? "--ink" : "--muted" });
+  });
+  [20, 30, 40, 50, 60, 70, 80, 90].forEach(t => txt(s, X(t), H - padB + 15, String(t), { anchor: "middle", size: 11.5, color: "--ink-2" }));
+  txt(s, padL + (W - padL - padR) / 2, H - 8, "BMI (values above 90 not drawn)", { anchor: "middle", size: 12, color: "--muted" });
+  const c = D.bmi_caps;
+  document.getElementById("bmi-caption").textContent =
+    `The fixed rule changes ${fmt(c.fixed_low + c.fixed_high)} values (all above 70, shown in orange). The percentile rule would change ${fmt(c.q_low + c.q_high)}: ${fmt(c.q_low)} below ${D.bmi_q[0].toFixed(1)} and ${fmt(c.q_high)} above ${D.bmi_q[1].toFixed(1)}.`;
+})();
+
+/* ---------- diabetes rate by BMI ---------- */
+(function () {
+  const rows = D.bmi_hist.filter(r => r.n >= 150), W = 760, H = 250, padL = 56, padR = 16, padT = 18, padB = 44;
+  const s = svgIn("c-bmirate", W, H, "Diabetes rate by BMI");
+  const x0 = 10, x1 = 91, X = b => padL + (W - padL - padR) * (b + 0.5 - x0) / (x1 - x0);
+  const max = 0.4, Y = v => H - padB - (H - padB - padT) * v / max;
+  [0, 0.1, 0.2, 0.3, 0.4].forEach(t => {
+    mk("line", { x1: padL, x2: W - padR, y1: Y(t), y2: Y(t), style: "stroke:var(--grid);stroke-width:1" }, s);
+    txt(s, padL - 8, Y(t), pct(t, 0), { anchor: "end", size: 11.5, color: "--muted" });
+  });
+  mk("line", { x1: X(69.5), x2: X(69.5), y1: padT, y2: H - padB, style: "stroke:var(--ink-2);stroke-width:1.5" }, s);
+  txt(s, X(69.5) + 6, padT + 6, "fixed cap 70", { size: 11.5, color: "--ink" });
+  mk("polyline", { points: rows.map(r => `${X(r.bmi)},${Y(r.rate)}`).join(" "), style: "fill:none;stroke:var(--s1);stroke-width:2;stroke-linejoin:round" }, s);
+  rows.forEach(r => {
+    const g = hitGroup(s, `<b>BMI ${r.bmi}–${r.bmi + 1}</b><br>diabetes rate ${pct(r.rate)}<br>${fmt(r.n)} respondents`);
+    mk("rect", { x: X(r.bmi) - 4, y: padT, width: 8, height: H - padB - padT, style: "fill:transparent" }, g);
+    mk("circle", { class: "mark", cx: X(r.bmi), cy: Y(r.rate), r: 3, style: "fill:var(--s1)" }, g);
+  });
+  [20, 30, 40, 50, 60, 70, 80, 90].forEach(t => txt(s, X(t - 0.5), H - padB + 15, String(t), { anchor: "middle", size: 11.5, color: "--ink-2" }));
+  txt(s, padL + (W - padL - padR) / 2, H - 8, "BMI", { anchor: "middle", size: 12, color: "--muted" });
+})();
+
+/* ---------- missing share per feature ---------- */
+(function () {
+  const skip = new Set(["bmi_category", "has_insurance", "physical_days_bin", "mental_days_bin"]);   // copies of model features
+  const rows = D.missing_share.filter(r => !skip.has(r.column));
+  hbars("c-missing", rows.map(r => ({
+    label: r.column.replace(/_/g, " "), value: r.share_missing, color: "--s1", valueLabel: pct(r.share_missing),
+    tip: `<b>${r.column}</b><br>${pct(r.share_missing, 2)} missing`
+  })), { label: "Share of respondents missing each model feature", labelW: 170, valW: 70, rowH: 26, barH: 14, max: 0.25 });
+})();
+
+/* ---------- result table ---------- */
+(function () {
+  const t = document.getElementById("t-balance");
+  t.innerHTML = `<thead><tr><th>Year</th><th>Respondents</th><th>States</th><th>Diabetes, sample</th><th>Diabetes, weighted</th><th>Weighted, common states</th></tr></thead>` +
+    "<tbody>" + D.balance.map(r => `<tr><td>${r.year}</td><td>${fmt(r.rows)}</td><td>${r.states}</td><td>${pct(r.diabetes_rate_sample)}</td><td>${pct(r.diabetes_rate_weighted)}</td><td>${pct(r.diabetes_rate_weighted_common_states)}</td></tr>`).join("") +
+    `<tr><td><b>Total</b></td><td><b>${fmt(D.balance.reduce((a, r) => a + r.rows, 0))}</b></td><td>51</td><td><b>14.0%</b></td><td></td><td></td></tr></tbody>`;
+})();
+</script>

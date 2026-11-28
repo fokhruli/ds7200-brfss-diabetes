@@ -1,0 +1,12 @@
+metric,value
+"respondents (clean, 2021-2025)","2,071,520"
+"diabetes, US adults (weighted, 95% CI)",12.2% (12.1%-12.3%)
+"diabetes, sample",14.0%
+diabetes 2021 -> 2025 (states in every year),11.2% -> 12.4%
+adults 65+: share of sample vs US adults,38% vs 24%
+"diabetes, age 65-69: income under $35k vs $100k+",30.0% vs 15.5%
+"diabetes, obese vs normal weight",19.6% vs 6.1%
+"diabetes, highest vs lowest state",WV 17.5% vs DC 8.2%
+widest risk-factor gap,Self-rated health (2.8% to 35.1%)
+strongest link with diabetes (Cramér's V),Self-rated health (0.26)
+largest 2025 drift (TVD),Age group (0.037)

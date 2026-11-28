@@ -1,0 +1,62 @@
+{
+  "label": "label",
+  "categorical": [
+    "age_group",
+    "sex",
+    "race",
+    "education",
+    "income",
+    "region",
+    "insurance_type",
+    "cost_barrier",
+    "last_checkup",
+    "smoker_status",
+    "physically_active",
+    "heavy_drinker",
+    "general_health",
+    "difficulty_walking",
+    "heart_disease",
+    "stroke",
+    "depression"
+  ],
+  "numeric": [
+    "bmi",
+    "physical_bad_days",
+    "mental_bad_days"
+  ],
+  "extra_columns": [
+    "year",
+    "state",
+    "survey_weight",
+    "strata",
+    "psu",
+    "state_in_all_years",
+    "has_insurance",
+    "bmi_category",
+    "mental_days_bin",
+    "physical_days_bin"
+  ],
+  "notes": {
+    "categorical": "strings; 'missing' is its own level -> StringIndexer + OneHotEncoder",
+    "numeric": "doubles with nulls -> Imputer(strategy='median') fitted on training data only",
+    "settings": {
+      "YEARS": [
+        2021,
+        2022,
+        2023,
+        2024,
+        2025
+      ],
+      "INCLUDE_BP_CHOL": false,
+      "PREGNANCY_DIABETES_AS": null,
+      "DROP_TERRITORIES": true,
+      "MAX_MISSING_FEATURES": 9,
+      "bmi_cap_rule": "fixed",
+      "bmi_cap": [
+        12.0,
+        70.0
+      ],
+      "states_in_all_years": 44
+    }
+  }
+}

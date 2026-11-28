@@ -1,0 +1,4 @@
+check,rows,share
+"has_insurance = no, but insurance_type is a plan",1,0.0
+"has_insurance = yes, but insurance_type = none",1,0.0
+bmi_category doesn't match BMI (before capping),0,0.0

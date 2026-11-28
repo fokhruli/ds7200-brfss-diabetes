@@ -1,0 +1,45 @@
+label,level,question,share
+0,poor,general_health,0.032042789522152546
+1,poor,general_health,0.12539740417478662
+1,good,general_health,0.37524114488397126
+0,very good,general_health,0.3375170796667914
+1,excellent,general_health,0.03809761050863702
+0,good,general_health,0.3267182324159759
+1,very good,general_health,0.16576993383098093
+1,fair,general_health,0.29549390660162417
+0,excellent,general_health,0.1849089781578444
+0,fair,general_health,0.1188129202372358
+0,overweight,bmi_category,0.3497445683849905
+1,obese,bmi_category,0.5263531651583374
+0,obese,bmi_category,0.3027154601898006
+0,normal,bmi_category,0.3259012287713454
+0,underweight,bmi_category,0.021638742653863455
+1,underweight,bmi_category,0.007278549831852784
+1,normal,bmi_category,0.14975307513069228
+1,overweight,bmi_category,0.31661520987911757
+0,no,physically_active,0.21294476586556965
+0,yes,physically_active,0.7870552341344303
+1,yes,physically_active,0.6216981336200591
+1,no,physically_active,0.37830186637994095
+1,never,smoker_status,0.5507003791264873
+0,former,smoker_status,0.23190006360547857
+0,current (some days),smoker_status,0.03786909954790953
+1,former,smoker_status,0.3243849211902712
+0,never,smoker_status,0.6510334585379491
+0,current (daily),smoker_status,0.07919737830866265
+1,current (some days),smoker_status,0.0340222963400378
+1,current (daily),smoker_status,0.09089240334320374
+0,no,difficulty_walking,0.8937117677652374
+0,yes,difficulty_walking,0.10628823223476251
+1,no,difficulty_walking,0.6554114126383559
+1,yes,difficulty_walking,0.3445885873616442
+0,1-2 years,last_checkup,0.1199643993656959
+1,never,last_checkup,0.002034762417556084
+0,2-5 years,last_checkup,0.06922382092920505
+0,5+ years,last_checkup,0.054804351304208625
+1,5+ years,last_checkup,0.009565674706855968
+0,never,last_checkup,0.009227487847649245
+0,<1 year,last_checkup,0.7467799405532412
+1,2-5 years,last_checkup,0.014398693215983643
+1,<1 year,last_checkup,0.9336922816327993
+1,1-2 years,last_checkup,0.04030858802680499
