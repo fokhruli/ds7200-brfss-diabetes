@@ -65,13 +65,11 @@ ds7200-brfss-diabetes/
 
 Each notebook starts with a description cell (purpose, inputs, outputs), as the instructions require.
 
-**Please let me know if anything need to add. I will also overview the project and see if anything needed to revise**
-
 ## How to run (Rivanna)
 
 1. Open **JupyterLab** through Open OnDemand with the class allocation. Request at least 8 cores and 32 GB for full runs
    (less is fine while developing).
-2. Pick the **DS7200 Spark 3.3** kernel. If it's missing, run `bash /standard/ds7200-apt4c/setup.sh` once in a terminal.
+2. Pick the **DS7200 Spark 4.2.0** kernel. If it's missing, run `bash /standard/ds7200-apt4c/setup.sh` once in a terminal.
 3. Create the shared data folder once: `mkdir -p /standard/ds7200-apt4c/team_brfss_diabetes/brfss`, and make sure all three of us
    can read and write it. To use another location, edit `DATA_DIR` in the setup cell or set `BRFSS_DATA_DIR`.
 4. Run the notebooks in order (`00` → `08`). Each one reads the previous one's outputs from `DATA_DIR`.
