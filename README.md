@@ -104,9 +104,9 @@ See [`docs/PLAN.md`](docs/PLAN.md) for the schedule, roles and checklist.
 
 _To fill in (also required in the paper)._
 
-- Fokhrul Islam:
-- Jeffrey Zhang:
-- Ziqian Zhang:
+- Fokhrul Islam: Rivanna/Spark setup, data download and Parquet conversion (00), model design and experiments (08), GitHub repository maintenance and set up
+- Jeffrey Zhang: four models with cross-validation (04--06); evaluation, sensitivity, thresholds (07), all of parts of the final paper (editing and setup), created final PowerPoint for presentation
+- Ziqian Zhang: preprocessing (01), stratified split and class weights (02), weighted EDA (03), (paper initialization)
 
 ## References
 
