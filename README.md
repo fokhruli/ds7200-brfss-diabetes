@@ -82,15 +82,6 @@ Tips:
 - Check the first line printed by the setup cell: `parallelism` should equal the number of cores you requested.
   The login nodes allow 1 core per user, so run Spark in an Open OnDemand session, not on a login node.
 
-## Working together on GitHub
-
-- **One owner per notebook.** Notebooks merge badly, so ask before editing someone else's.
-- **Branch per task** (`eda`, `models`, `perf`, …) → Pull Request → a teammate reviews → merge into `main`.
-- `git pull` before every work session.
-- **Never commit data.** `.gitignore` blocks Parquet/XPT/zip files; small tables in `results/` and figures are fine.
-- The contract between notebooks is the paths in the setup cell plus `results/feature_spec.json` (written by `01`).
-  Announce changes to either in the group chat.
-
 ## Contributions
 
 _To fill in (also required in the paper)._
