@@ -51,19 +51,17 @@ ds7200-brfss-diabetes/
 
 ## Notebooks
 
-| Notebook | Task | Rubric section |
-|---|---|---|
-| `00_data_download_and_convert.ipynb` | download CDC files, common schema, Parquet | Data import |
-| `01_data_import_and_preprocessing.ipynb` | label, recoding, binning, outliers, missing values | Preprocessing (2 pts) |
-| `02_train_test_split.ipynb` | stratified 80/20 split, class weights, dev sample | Splitting (1 pt) |
-| `03_exploratory_data_analysis.ipynb` | weighted prevalence plots, correlations | EDA, ≥ 2 graphs (2 pts) |
-| `04_model_benchmark_logistic_regression.ipynb` | benchmark LR + elastic-net LR with CV | Models (3 pts) |
-| `05_model_random_forest.ipynb` | random forest with CV, feature importances | Models |
-| `06_model_gradient_boosted_trees.ipynb` | GBT with CV, feature importances | Models |
-| `07_model_evaluation_and_comparison.ipynb` | metrics, comparison, champion, sensitivity | Evaluation (2 pts) |
-| `08_spark_performance_experiments.ipynb` | format, caching, partitions, size, cores | Spark / scalability |
-
-Each notebook starts with a description cell (purpose, inputs, outputs), as the instructions require.
+| Notebook | Task |
+|---|---|
+| `00_data_download_and_convert.ipynb` | download CDC files, common schema, Parquet |
+| `01_data_import_and_preprocessing.ipynb` | label, recoding, binning, outliers, missing values |
+| `02_train_test_split.ipynb` | stratified 80/20 split, class weights, dev sample |
+| `03_exploratory_data_analysis.ipynb` | weighted prevalence plots, correlations |
+| `04_model_benchmark_logistic_regression.ipynb` | benchmark LR + elastic-net LR with CV |
+| `05_model_random_forest.ipynb` | random forest with CV, feature importances |
+| `06_model_gradient_boosted_trees.ipynb` | GBT with CV, feature importances |
+| `07_model_evaluation_and_comparison.ipynb` | metrics, comparison, champion, sensitivity |
+| `08_spark_performance_experiments.ipynb` | format, caching, partitions, size, cores |
 
 ## How to run (Rivanna)
 
