@@ -27,12 +27,29 @@ asked in odd years (blood pressure, cholesterol). `00_data_download_and_convert.
 
 ## Pipeline
 
+```mermaid
+flowchart LR
+    A["CDC BRFSS .XPT files<br/>2021–2024"] -->|Pandas, chunked reads| B[("Parquet dataset<br/>partitioned by year")]
+    B --> C["PySpark preprocessing<br/>schema mapping, cleaning, feature engineering"]
+    C --> D["Stratified 80/20 split"]
+
+    D --> E["Spark ML Pipelines"]
+    E --> F["CrossValidator<br/>LR / Elastic-Net / RF / GBT"]
+    F --> G["Test-set evaluation<br/>metrics, champion model, sensitivity"]
+
+    B --> H["Controlled timing workload"]
+    H --> I["Format · caching · partitions<br/>data size · core count"]
+
+    style A fill:#dbeafe,stroke:#2563eb
+    style B fill:#dcfce7,stroke:#16a34a
+    style G fill:#fef3c7,stroke:#d97706
+    style I fill:#ede9fe,stroke:#7c3aed
 ```
-CDC .XPT per year ──pandas, chunked──▶ Parquet (partitioned by year)
-      ──Spark──▶ clean + engineered features ──▶ stratified train/test split
-      ──Spark ML Pipelines + CrossValidator──▶ LR / RF / GBT ──▶ evaluation, champion, sensitivity
-      └─ timing experiments on the same data (format, caching, partitions, size, cores)
-```
+
+- **Ingestion:** convert annual `.XPT` files to partitioned Parquet with a shared, year-independent schema.
+- **Modeling:** clean and engineer features, create a stratified split, and tune four classifiers with Spark ML `CrossValidator`.
+- **Evaluation:** compare held-out performance, select a champion model, and assess sensitivity and robustness.
+- **Performance experiments:** run timing comparisons on the same prepared data while varying format, caching, partition count, data size, and executor cores.
 
 ## Repository layout
 
@@ -91,6 +108,6 @@ _To fill in (also required in the paper)._
 ## References
 
 - Centers for Disease Control and Prevention. *Behavioral Risk Factor Surveillance System: annual survey data and codebooks.*
-- Xie Z, Nikolayeva O, Luo J, Li D. Building risk prediction models for type 2 diabetes using machine learning techniques.
+- Xie Z, Nikolayeva O, Luo J, Li J. Building risk prediction models for type 2 diabetes using machine learning techniques.
   *Preventing Chronic Disease*, 2019.
 - Apache Spark. *MLlib: Main Guide* (Pipelines, CrossValidator, classification).
