@@ -91,15 +91,6 @@ Tips:
 - The contract between notebooks is the paths in the setup cell plus `results/feature_spec.json` (written by `01`).
   Announce changes to either in the group chat.
 
-## Deadlines
-
-| Date | Milestone |
-|---|---|
-| Wed Dec 2, 2026 | Presentation (recorded; every member presents a part) |
-| Wed Dec 9, 2026 | Code + paper (max 6 pages); confirm on Canvas |
-
-See [`docs/PLAN.md`](docs/PLAN.md) for the schedule, roles and checklist.
-
 ## Contributions
 
 _To fill in (also required in the paper)._
